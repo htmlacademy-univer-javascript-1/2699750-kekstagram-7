@@ -1,4 +1,4 @@
 js/pristine.js
 js/pristine.min.js
-
+js/vendor/
 webpack.config.js
