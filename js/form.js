@@ -86,6 +86,8 @@ const scaleSmallerButton = photoForm.querySelector('.scale__control--smaller');
 const scaleBiggerButton = photoForm.querySelector('.scale__control--bigger');
 const scaleValueInput = photoForm.querySelector('.scale__control--value');
 const previewImage = photoForm.querySelector('.img-upload__preview img');
+const DEFAULT_PREVIEW_SRC = 'img/upload-default-image.jpg';
+let previewUrl = null;
 const effectsList = photoForm.querySelector('.effects__list');
 const effectLevelContainer = photoForm.querySelector('.img-upload__effect-level');
 const effectLevelSlider = photoForm.querySelector('.effect-level__slider');
@@ -244,6 +246,12 @@ const closeEditorModal = () => {
 
   photoForm.reset();
   fileChooser.value = '';
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+
+  previewImage.src = DEFAULT_PREVIEW_SRC;
   validator.reset();
 
   changeScale(100);
@@ -281,9 +289,20 @@ const openEditorModal = () => {
 };
 
 const handleFileChange = () => {
-  if (fileChooser.files.length > 0) {
-    openEditorModal();
+  const file = fileChooser.files[0];
+
+  if (!file) {
+    return;
   }
+
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+  }
+
+  previewUrl = URL.createObjectURL(file);
+  previewImage.src = previewUrl;
+
+  openEditorModal();
 };
 
 const handleCloseClick = (evt) => {
