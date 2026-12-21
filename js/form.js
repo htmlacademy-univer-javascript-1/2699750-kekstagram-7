@@ -2,6 +2,9 @@ import { isEscapeKey } from './util.js';
 import { uploadPhoto } from './api.js';
 import { showSuccessMessage, showErrorMessage } from './message.js';
 
+const DEFAULT_PREVIEW_SRC = 'img/upload-default-image.jpg';
+const DEFAULT_SCALE = 100;
+const DEFAULT_EFFECT = 'none';
 const HASHTAG_LIMIT = 5;
 const HASHTAG_MAX_SYMBOLS = 20;
 const COMMENT_MAX_SYMBOLS = 140;
@@ -9,6 +12,10 @@ const HASHTAG_REGEXP = new RegExp(
   `^#[a-zа-яё0-9]{1,${HASHTAG_MAX_SYMBOLS - 1}}$`,
   'i'
 );
+
+const MESSAGE_SELECTOR = '.error, .success';
+const EFFECT_INPUT_SELECTOR = 'input[name="effect"]';
+const EFFECT_PREVIEW_SELECTOR = '.effects__preview';
 
 const VALIDATION_MESSAGES = {
   LIMIT_EXCEEDED: `Нельзя указать больше ${HASHTAG_LIMIT} хэш-тегов`,
@@ -31,7 +38,7 @@ const SCALE_MAX = 100;
 const SCALE_STEP = 25;
 
 const EFFECTS = {
-  none: {
+  [DEFAULT_EFFECT]: {
     min: 0,
     max: 100,
     step: 1,
@@ -75,26 +82,28 @@ const EFFECTS = {
   },
 };
 
-const pageBody = document.body;
-const photoForm = document.querySelector('.img-upload__form');
-const fileChooser = photoForm.querySelector('.img-upload__input');
-const editorModal = photoForm.querySelector('.img-upload__overlay');
-const closeButton = photoForm.querySelector('.img-upload__cancel');
-const tagsInput = photoForm.querySelector('.text__hashtags');
-const noteInput = photoForm.querySelector('.text__description');
-const scaleSmallerButton = photoForm.querySelector('.scale__control--smaller');
-const scaleBiggerButton = photoForm.querySelector('.scale__control--bigger');
-const scaleValueInput = photoForm.querySelector('.scale__control--value');
-const previewImage = photoForm.querySelector('.img-upload__preview img');
-const DEFAULT_PREVIEW_SRC = 'img/upload-default-image.jpg';
-let previewUrl = null;
-const effectsList = photoForm.querySelector('.effects__list');
-const effectLevelContainer = photoForm.querySelector('.img-upload__effect-level');
-const effectLevelSlider = photoForm.querySelector('.effect-level__slider');
-const effectLevelValue = photoForm.querySelector('.effect-level__value');
-const submitButton = photoForm.querySelector('.img-upload__submit');
+const pageBodyElement = document.body;
+const photoFormElement = document.querySelector('.img-upload__form');
+const fileChooserElement = photoFormElement.querySelector('.img-upload__input');
+const editorModalElement = photoFormElement.querySelector('.img-upload__overlay');
+const closeButtonElement = photoFormElement.querySelector('.img-upload__cancel');
+const tagsInputElement = photoFormElement.querySelector('.text__hashtags');
+const noteInputElement = photoFormElement.querySelector('.text__description');
+const scaleSmallerButtonElement = photoFormElement.querySelector('.scale__control--smaller');
+const scaleBiggerButtonElement = photoFormElement.querySelector('.scale__control--bigger');
+const scaleValueInputElement = photoFormElement.querySelector('.scale__control--value');
+const previewImageElement = photoFormElement.querySelector('.img-upload__preview img');
+const effectsListElement = photoFormElement.querySelector('.effects__list');
+const effectLevelContainerElement = photoFormElement.querySelector('.img-upload__effect-level');
+const effectLevelSliderElement = photoFormElement.querySelector('.effect-level__slider');
+const effectLevelValueElement = photoFormElement.querySelector('.effect-level__value');
+const submitButtonElement = photoFormElement.querySelector('.img-upload__submit');
+const effectPreviewElements = document.querySelectorAll(EFFECT_PREVIEW_SELECTOR);
 
-const validator = new Pristine(photoForm, PRISTINE_SETTINGS);
+let previewUrl = null;
+let currentEffect = DEFAULT_EFFECT;
+
+const validator = new Pristine(photoFormElement, PRISTINE_SETTINGS);
 
 const parseTags = (rawInput) => {
   const cleaned = rawInput.trim();
@@ -132,7 +141,7 @@ const checkCommentLength = (rawComment) =>
   rawComment.length <= COMMENT_MAX_SYMBOLS;
 
 validator.addValidator(
-  tagsInput,
+  tagsInputElement,
   checkTagsLimit,
   VALIDATION_MESSAGES.LIMIT_EXCEEDED,
   3,
@@ -140,7 +149,7 @@ validator.addValidator(
 );
 
 validator.addValidator(
-  tagsInput,
+  tagsInputElement,
   checkTagsUniqueness,
   VALIDATION_MESSAGES.DUPLICATE_FOUND,
   2,
@@ -148,7 +157,7 @@ validator.addValidator(
 );
 
 validator.addValidator(
-  tagsInput,
+  tagsInputElement,
   checkTagsPattern,
   VALIDATION_MESSAGES.BAD_FORMAT,
   1,
@@ -156,58 +165,63 @@ validator.addValidator(
 );
 
 validator.addValidator(
-  noteInput,
+  noteInputElement,
   checkCommentLength,
   VALIDATION_MESSAGES.COMMENT_TOO_LONG
 );
 
+const clearPreviewUrl = () => {
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+};
+
+const getCurrentScale = () => parseInt(scaleValueInputElement.value, 10);
+
 const changeScale = (value) => {
   const scale = Math.min(SCALE_MAX, Math.max(SCALE_MIN, value));
 
-  scaleValueInput.value = `${scale}%`;
-  previewImage.style.transform = `scale(${scale / 100})`;
+  scaleValueInputElement.value = `${scale}%`;
+  previewImageElement.style.transform = `scale(${scale / 100})`;
 };
 
-const handleScaleSmallerClick = () => {
-  const currentScale = parseInt(scaleValueInput.value, 10);
-  changeScale(currentScale - SCALE_STEP);
+const onScaleSmallerButtonClick = () => {
+  changeScale(getCurrentScale() - SCALE_STEP);
 };
 
-const handleScaleBiggerClick = () => {
-  const currentScale = parseInt(scaleValueInput.value, 10);
-  changeScale(currentScale + SCALE_STEP);
+const onScaleBiggerButtonClick = () => {
+  changeScale(getCurrentScale() + SCALE_STEP);
 };
-
-let currentEffect = 'none';
 
 const applyEffect = (value) => {
   const effect = EFFECTS[currentEffect];
 
-  effectLevelValue.value = value;
-  previewImage.style.filter = effect.filter(value);
+  effectLevelValueElement.value = value;
+  previewImageElement.style.filter = effect.filter(value);
 };
 
 const resetEffect = () => {
-  currentEffect = 'none';
-  effectLevelContainer.classList.add('hidden');
-  previewImage.style.filter = '';
+  currentEffect = DEFAULT_EFFECT;
+  effectLevelContainerElement.classList.add('hidden');
+  previewImageElement.style.filter = '';
 
-  effectLevelSlider.noUiSlider.set(EFFECTS.none.start);
+  effectLevelSliderElement.noUiSlider.set(EFFECTS[DEFAULT_EFFECT].start);
 };
 
 const changeEffect = (effectName) => {
   currentEffect = effectName;
 
-  if (currentEffect === 'none') {
+  if (currentEffect === DEFAULT_EFFECT) {
     resetEffect();
     return;
   }
 
   const effect = EFFECTS[currentEffect];
 
-  effectLevelContainer.classList.remove('hidden');
+  effectLevelContainerElement.classList.remove('hidden');
 
-  effectLevelSlider.noUiSlider.updateOptions({
+  effectLevelSliderElement.noUiSlider.updateOptions({
     range: {
       min: effect.min,
       max: effect.max,
@@ -215,112 +229,107 @@ const changeEffect = (effectName) => {
     step: effect.step,
   });
 
-  effectLevelSlider.noUiSlider.set(effect.start);
+  effectLevelSliderElement.noUiSlider.set(effect.start);
 };
 
-const handleEffectChange = (event) => {
-  if (event.target.matches('input[name="effect"]')) {
-    changeEffect(event.target.value);
+const onEffectsListChange = (evt) => {
+  if (evt.target.matches(EFFECT_INPUT_SELECTOR)) {
+    changeEffect(evt.target.value);
   }
 };
 
-noUiSlider.create(effectLevelSlider, {
+noUiSlider.create(effectLevelSliderElement, {
   range: {
-    min: EFFECTS.none.min,
-    max: EFFECTS.none.max,
+    min: EFFECTS[DEFAULT_EFFECT].min,
+    max: EFFECTS[DEFAULT_EFFECT].max,
   },
-  start: EFFECTS.none.start,
-  step: EFFECTS.none.step,
+  start: EFFECTS[DEFAULT_EFFECT].start,
+  step: EFFECTS[DEFAULT_EFFECT].step,
   connect: 'lower',
 });
 
-effectLevelSlider.noUiSlider.on('update', (values, handle) => {
+effectLevelSliderElement.noUiSlider.on('update', (values, handle) => {
   const value = Number(values[handle]);
 
   applyEffect(value);
 });
 
-const closeEditorModal = () => {
-  editorModal.classList.add('hidden');
-  pageBody.classList.remove('modal-open');
+function closeEditorModal() {
+  editorModalElement.classList.add('hidden');
+  pageBodyElement.classList.remove('modal-open');
 
-  photoForm.reset();
-  fileChooser.value = '';
-  if (previewUrl) {
-    URL.revokeObjectURL(previewUrl);
-    previewUrl = null;
-  }
+  photoFormElement.reset();
+  fileChooserElement.value = '';
+  clearPreviewUrl();
 
-  previewImage.src = DEFAULT_PREVIEW_SRC;
+  previewImageElement.src = DEFAULT_PREVIEW_SRC;
   validator.reset();
 
-  changeScale(100);
+  changeScale(DEFAULT_SCALE);
   resetEffect();
 
-  document.removeEventListener('keydown', handleEscapePress);
-};
+  document.removeEventListener('keydown', onDocumentKeydown);
+}
 
-function handleEscapePress(event) {
-  if (
-    !isEscapeKey(event) ||
-    document.querySelector('.error, .success')
-  ) {
+function onDocumentKeydown(evt) {
+  if (!isEscapeKey(evt) || document.querySelector(MESSAGE_SELECTOR)) {
     return;
   }
 
   const isEditingText =
-    document.activeElement === tagsInput ||
-    document.activeElement === noteInput;
+    document.activeElement === tagsInputElement ||
+    document.activeElement === noteInputElement;
 
   if (!isEditingText) {
-    event.preventDefault();
+    evt.preventDefault();
     closeEditorModal();
   }
 }
 
 const openEditorModal = () => {
-  editorModal.classList.remove('hidden');
-  pageBody.classList.add('modal-open');
+  editorModalElement.classList.remove('hidden');
+  pageBodyElement.classList.add('modal-open');
 
-  changeScale(100);
+  changeScale(DEFAULT_SCALE);
   resetEffect();
 
-  document.addEventListener('keydown', handleEscapePress);
+  document.addEventListener('keydown', onDocumentKeydown);
 };
 
-const handleFileChange = () => {
-  const file = fileChooser.files[0];
+const onFileChooserChange = () => {
+  const file = fileChooserElement.files[0];
 
   if (!file) {
     return;
   }
 
-  if (previewUrl) {
-    URL.revokeObjectURL(previewUrl);
-  }
+  clearPreviewUrl();
 
   previewUrl = URL.createObjectURL(file);
-  previewImage.src = previewUrl;
+  previewImageElement.src = previewUrl;
+
+  effectPreviewElements.forEach((previewElement) => {
+    previewElement.style.backgroundImage = `url("${previewUrl}")`;
+  });
 
   openEditorModal();
 };
 
-const handleCloseClick = (evt) => {
+const onCloseButtonClick = (evt) => {
   evt.preventDefault();
   closeEditorModal();
 };
 
-
-const handleFormSubmit = (event) => {
-  event.preventDefault();
+const onPhotoFormSubmit = (evt) => {
+  evt.preventDefault();
 
   if (!validator.validate()) {
     return;
   }
 
-  const formData = new FormData(photoForm);
+  const formData = new FormData(photoFormElement);
 
-  submitButton.disabled = true;
+  submitButtonElement.disabled = true;
 
   uploadPhoto(formData)
     .then(() => {
@@ -331,15 +340,15 @@ const handleFormSubmit = (event) => {
       showErrorMessage();
     })
     .finally(() => {
-      submitButton.disabled = false;
+      submitButtonElement.disabled = false;
     });
 };
 
-fileChooser.addEventListener('change', handleFileChange);
-closeButton.addEventListener('click', handleCloseClick);
-photoForm.addEventListener('submit', handleFormSubmit);
+fileChooserElement.addEventListener('change', onFileChooserChange);
+closeButtonElement.addEventListener('click', onCloseButtonClick);
+photoFormElement.addEventListener('submit', onPhotoFormSubmit);
 
-scaleSmallerButton.addEventListener('click', handleScaleSmallerClick);
-scaleBiggerButton.addEventListener('click', handleScaleBiggerClick);
+scaleSmallerButtonElement.addEventListener('click', onScaleSmallerButtonClick);
+scaleBiggerButtonElement.addEventListener('click', onScaleBiggerButtonClick);
 
-effectsList.addEventListener('change', handleEffectChange);
+effectsListElement.addEventListener('change', onEffectsListChange);

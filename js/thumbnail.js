@@ -1,18 +1,17 @@
-
 import { openBigPicture } from './big-picture.js';
 
-const pictureTemplate = document.querySelector('#picture').content.querySelector('.picture');
-const picturesContainer = document.querySelector('.pictures');
+const PICTURE_TEMPLATE_ELEMENT = document.querySelector('#picture').content.querySelector('.picture');
+const PICTURES_CONTAINER_ELEMENT = document.querySelector('.pictures');
 
 let photos = [];
 
 const createThumbnail = ({ id, url, description, likes, comments }) => {
-  const pictureElement = pictureTemplate.cloneNode(true);
+  const pictureElement = PICTURE_TEMPLATE_ELEMENT.cloneNode(true);
 
-  const image = pictureElement.querySelector('.picture__img');
+  const imageElement = pictureElement.querySelector('.picture__img');
 
-  image.src = url;
-  image.alt = description;
+  imageElement.src = url;
+  imageElement.alt = description;
 
   pictureElement.querySelector('.picture__likes').textContent = likes;
   pictureElement.querySelector('.picture__comments').textContent = comments.length;
@@ -23,15 +22,15 @@ const createThumbnail = ({ id, url, description, likes, comments }) => {
 };
 
 const onPicturesContainerClick = (evt) => {
-  const thumbnail = evt.target.closest('.picture');
+  const thumbnailElement = evt.target.closest('.picture');
 
-  if (!thumbnail || !picturesContainer.contains(thumbnail)) {
+  if (!thumbnailElement || !PICTURES_CONTAINER_ELEMENT.contains(thumbnailElement)) {
     return;
   }
 
   evt.preventDefault();
 
-  const photoId = Number(thumbnail.dataset.photoId);
+  const photoId = Number(thumbnailElement.dataset.photoId);
   const selectedPhoto = photos.find((photo) => photo.id === photoId);
 
   if (selectedPhoto) {
@@ -48,17 +47,17 @@ const renderThumbnails = (photosData) => {
     fragment.append(createThumbnail(photo));
   });
 
-  picturesContainer.append(fragment);
+  PICTURES_CONTAINER_ELEMENT.append(fragment);
 };
 
 const clearThumbnails = () => {
-  const thumbnails = picturesContainer.querySelectorAll('.picture');
+  const thumbnailElements = PICTURES_CONTAINER_ELEMENT.querySelectorAll('.picture');
 
-  thumbnails.forEach((thumbnail) => {
-    thumbnail.remove();
+  thumbnailElements.forEach((thumbnailElement) => {
+    thumbnailElement.remove();
   });
 };
 
-picturesContainer.addEventListener('click', onPicturesContainerClick);
+PICTURES_CONTAINER_ELEMENT.addEventListener('click', onPicturesContainerClick);
 
 export { renderThumbnails, clearThumbnails };
