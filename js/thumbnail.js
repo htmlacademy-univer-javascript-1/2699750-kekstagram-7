@@ -3,9 +3,9 @@ import { openBigPicture } from './big-picture.js';
 const PICTURE_TEMPLATE_ELEMENT = document.querySelector('#picture').content.querySelector('.picture');
 const PICTURES_CONTAINER_ELEMENT = document.querySelector('.pictures');
 
-let photos = [];
+const createThumbnail = (photo) => {
+  const { url, description, likes, comments } = photo;
 
-const createThumbnail = ({ id, url, description, likes, comments }) => {
   const pictureElement = PICTURE_TEMPLATE_ELEMENT.cloneNode(true);
 
   const imageElement = pictureElement.querySelector('.picture__img');
@@ -16,31 +16,17 @@ const createThumbnail = ({ id, url, description, likes, comments }) => {
   pictureElement.querySelector('.picture__likes').textContent = likes;
   pictureElement.querySelector('.picture__comments').textContent = comments.length;
 
-  pictureElement.dataset.photoId = id;
+  const onThumbnailClick = (evt) => {
+    evt.preventDefault();
+    openBigPicture(photo);
+  };
+
+  pictureElement.addEventListener('click', onThumbnailClick);
 
   return pictureElement;
 };
 
-const onPicturesContainerClick = (evt) => {
-  const thumbnailElement = evt.target.closest('.picture');
-
-  if (!thumbnailElement || !PICTURES_CONTAINER_ELEMENT.contains(thumbnailElement)) {
-    return;
-  }
-
-  evt.preventDefault();
-
-  const photoId = Number(thumbnailElement.dataset.photoId);
-  const selectedPhoto = photos.find((photo) => photo.id === photoId);
-
-  if (selectedPhoto) {
-    openBigPicture(selectedPhoto);
-  }
-};
-
-const renderThumbnails = (photosData) => {
-  photos = photosData;
-
+const renderThumbnails = (photos) => {
   const fragment = document.createDocumentFragment();
 
   photos.forEach((photo) => {
@@ -57,7 +43,5 @@ const clearThumbnails = () => {
     thumbnailElement.remove();
   });
 };
-
-PICTURES_CONTAINER_ELEMENT.addEventListener('click', onPicturesContainerClick);
 
 export { renderThumbnails, clearThumbnails };
